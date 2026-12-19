@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "Shop": {
+      "title": "Shop",
+      "description": "Merchant shop profile, plan subscription, branches metadata, and membership RBAC map.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "members": { "type": "object" },
+        "memberEmails": { "type": "object" },
+        "invitedEmails": { "type": "array" },
+        "plan": { "type": "string", "enum": ["free", "pro", "business"] },
+        "planExpiresAt": { "type": "string", "format": "date-time" },
+        "defaultBranchId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "city", "currency", "ownerId", "members", "plan", "createdAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Physical store branch belonging to a business-plan shop.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt"]
+    },
+    "StockRecord": {
+      "title": "StockRecord",
+      "description": "Per-branch product quantity record carrying branchId and productId.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "quantity": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "productId", "quantity", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory item with price, cost, quantity, and low-stock threshold.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "quantity": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "price", "cost", "quantity", "lowStockThreshold", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Credit customer account and outstanding balance owed to shop.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "balance": { "type": "number" },
+        "lastTransactionAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "balance"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Wholesale supplier account and outstanding balance owed by shop.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "balance": { "type": "number" },
+        "lastTransactionAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "balance"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Atomic ledger transaction (sale, purchase, payment_in, payment_out) tagged with branchId.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["sale", "purchase", "payment_in", "payment_out"] },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "credit"] },
+        "partyId": { "type": "string", "maxLength": 128 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 200 },
+        "cancelled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "items", "total", "paymentMethod", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Shop operating expense entry used in daily and monthly profit reports.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "amount", "date", "createdAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Email invitation allowing a user to join a shop as staff.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["staff"] },
+        "invitedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "shopName", "email", "role", "invitedBy", "status", "createdAt"]
+    },
+    "UpgradeRequest": {
+      "title": "UpgradeRequest",
+      "description": "Manual plan upgrade request submitted by shop owner for admin activation.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "currentPlan": { "type": "string", "enum": ["free", "pro", "business"] },
+        "requestedPlan": { "type": "string", "enum": ["pro", "business"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "requestedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "shopName", "currentPlan", "requestedPlan", "name", "phone", "requestedByUid", "status", "createdAt"]
+    },
+    "AdminDoc": {
+      "title": "AdminDoc",
+      "description": "Trusted server/manual admin marker document keyed by admin UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 }
+      }
+    },
+    "UserVerification": {
+      "title": "UserVerification",
+      "description": "Server-managed user email verification record writable only by Admin SDK.",
+      "type": "object",
+      "properties": {
+        "emailVerifiedByCode": { "type": "boolean" },
+        "verifiedEmail": { "type": "string", "maxLength": 160 },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "EmailCode": {
+      "title": "EmailCode",
+      "description": "Server-only salted SHA-256 hash of a temporary 6-digit verification code. Deny-all for clients.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string", "maxLength": 64 },
+        "salt": { "type": "string", "maxLength": 64 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "attempts": { "type": "number" },
+        "lastSentAt": { "type": "string", "format": "date-time" },
+        "sentTimestamps": { "type": "array" }
+      },
+      "required": ["codeHash", "salt", "expiresAt", "attempts", "lastSentAt"]
+    },
+    "ShopCounters": {
+      "title": "ShopCounters",
+      "description": "Atomic shop usage counters used to enforce free-plan product limits in Firestore rules.",
+      "type": "object",
+      "properties": {
+        "productCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productCount", "updatedAt"]
+    },
+    "DailySummary": {
+      "title": "DailySummary",
+      "description": "Pre-aggregated daily sales, purchases, expenses, and cashflow counters keyed by YYYY-MM-DD (Africa/Cairo).",
+      "type": "object",
+      "properties": {
+        "dayKey": { "type": "string", "maxLength": 10 },
+        "sales": { "type": "number" },
+        "purchases": { "type": "number" },
+        "expenses": { "type": "number" },
+        "profitGross": { "type": "number" },
+        "cashCollected": { "type": "number" },
+        "newCreditGiven": { "type": "number" },
+        "cashPurchases": { "type": "number" },
+        "creditPurchases": { "type": "number" },
+        "paymentsReceived": { "type": "number" },
+        "saleCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dayKey", "updatedAt"]
+    },
+    "ConfigDoc": {
+      "title": "ConfigDoc",
+      "description": "Server-only application configuration documents. Deny-all for clients.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 128 }
+      }
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/ConfigDoc" },
+      "description": "Server-only configuration documents; deny-all for clients."
+    },
+    "/emailCodes/{uid}": {
+      "schema": { "$ref": "#/entities/EmailCode" },
+      "description": "Temporary hashed 6-digit verification codes; deny-all for clients."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserVerification" },
+      "description": "Owner-readable user verification status; Admin SDK write-only."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminDoc" },
+      "description": "Admin UID marker collection for /admin route."
+    },
+    "/upgradeRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/UpgradeRequest" },
+      "description": "Plan upgrade requests keyed deterministically by shopId (one pending request per shop)."
+    },
+    "/staffInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Pending and accepted staff email invitations."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shop root document containing plan, ownerId, and members RBAC map."
+    },
+    "/shops/{shopId}/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/ShopCounters" },
+      "description": "Shop usage counter document (stats) for server-side free-plan product limit enforcement."
+    },
+    "/shops/{shopId}/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Branches belonging to a business-plan shop."
+    },
+    "/shops/{shopId}/stock/{stockId}": {
+      "schema": { "$ref": "#/entities/StockRecord" },
+      "description": "Branch-scoped stock quantities belonging to a shop."
+    },
+    "/shops/{shopId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Products belonging to a shop."
+    },
+    "/shops/{shopId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer debt accounts belonging to a shop."
+    },
+    "/shops/{shopId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Supplier debt accounts belonging to a shop."
+    },
+    "/shops/{shopId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Ledger transactions belonging to a shop."
+    },
+    "/shops/{shopId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Shop operating expenses belonging to a shop."
+    },
+    "/shops/{shopId}/dailySummaries/{dayKey}": {
+      "schema": { "$ref": "#/entities/DailySummary" },
+      "description": "Pre-aggregated daily summary counters keyed by Cairo day (YYYY-MM-DD)."
+    }
+  }
+}
