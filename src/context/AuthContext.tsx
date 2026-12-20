@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  ActionCodeSettings,
   GoogleAuthProvider,
   User,
   createUserWithEmailAndPassword,
@@ -10,12 +11,15 @@ import {
   signOut,
 } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
+import { STORAGE_KEYS } from '../config/brand';
+import { env } from '../config/env';
 import { isAdminUser } from '../config/plans';
-import { app, auth, clearAppLocalStorage, clearLocalOfflineData, db } from '../lib/firebase';
+import { auth, clearAppLocalStorage, clearLocalOfflineData, db } from '../lib/firebase';
 import { createShopForOwner } from '../lib/ledgerApi';
 import { invalidateReportsCache } from '../lib/reportsApi';
 
-const PENDING_SHOP_KEY_PREFIX = 'daftar_pending_shop_';
+const PENDING_SHOP_KEY_PREFIX = STORAGE_KEYS.pendingShopPrefix;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 function readPendingShop(uid: string | null): string | null {
   if (!uid) return null;
@@ -43,32 +47,65 @@ function clearPendingShop(uid: string): void {
   }
 }
 
-export type SendCodeOutcome =
-  | { ok: true; cooldownSeconds: number }
-  | { ok: false; reason: 'already-verified' }
-  | { ok: false; reason: 'cooldown' | 'hourly-limit'; retryAfterSeconds: number }
-  | { ok: false; reason: 'fallback' };
-
-export type VerifyCodeOutcome =
-  | { ok: true }
-  | { ok: false; reason: 'wrong-code'; remainingAttempts: number }
-  | { ok: false; reason: 'expired' | 'too-many-attempts' | 'invalid-format' | 'unknown' };
-
-export interface InitialVerificationState {
-  mode: 'code' | 'link-fallback';
-  cooldownSeconds: number;
-  autoFallbackNotice: boolean;
-  linkSent: boolean;
+export function getAuthErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+    return err.code;
+  }
+  return 'unknown';
 }
 
-interface CallableErrorLike {
-  code?: string;
-  message?: string;
-  details?: {
-    reason?: string;
-    retryAfterSeconds?: number;
-    remainingAttempts?: number;
+function logAuthError(context: string, err: unknown): string {
+  const code = getAuthErrorCode(err);
+  console.error(`[daftr] ${context}: ${code}`, err);
+  return code;
+}
+
+function getContinueActionCodeSettings(): ActionCodeSettings | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const host = window.location.hostname.toLowerCase();
+  const projectId = env.firebase.projectId.toLowerCase();
+  const authDomain = env.firebase.authDomain.toLowerCase();
+  const isAuthorizedOrigin =
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === authDomain ||
+    host === `${projectId}.firebaseapp.com` ||
+    host === `${projectId}.web.app`;
+  if (!isAuthorizedOrigin) {
+    return undefined;
+  }
+  return {
+    url: `${window.location.origin}/login`,
+    handleCodeInApp: false,
   };
+}
+
+async function sendVerificationLinkWithFallback(firebaseUser: User): Promise<void> {
+  const settings = getContinueActionCodeSettings();
+  if (!settings) {
+    await sendEmailVerification(firebaseUser);
+    return;
+  }
+  try {
+    await sendEmailVerification(firebaseUser, settings);
+  } catch (err) {
+    const code = logAuthError('sendEmailVerification (continueUrl)', err);
+    if (
+      code === 'auth/unauthorized-continue-uri' ||
+      code === 'auth/invalid-continue-uri' ||
+      code === 'auth/missing-continue-uri'
+    ) {
+      await sendEmailVerification(firebaseUser);
+      return;
+    }
+    throw err;
+  }
+}
+
+export interface InitialVerificationState {
+  cooldownSeconds: number;
+  linkSent: boolean;
+  errorCode: string | null;
 }
 
 interface AuthContextValue {
@@ -76,7 +113,6 @@ interface AuthContextValue {
   authReady: boolean;
   isAdmin: boolean;
   isGoogleUser: boolean;
-  emailVerifiedByCode: boolean;
   isEmailVerified: boolean;
   verificationCheckReady: boolean;
   pendingShopName: string | null;
@@ -91,27 +127,18 @@ interface AuthContextValue {
     skipShopCreation?: boolean
   ) => Promise<void>;
   logout: (clearLocalData?: boolean) => Promise<void>;
-  sendCodeVerification: () => Promise<SendCodeOutcome>;
-  verifyCode: (code: string) => Promise<VerifyCodeOutcome>;
-  sendLinkVerificationFallback: () => Promise<void>;
-  refreshVerificationStatus: () => Promise<boolean>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshVerificationStatus: (options?: { forceTokenRefresh?: boolean }) => Promise<boolean>;
   completePendingShopSetup: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function getFunctionsClient() {
-  const { getFunctions, httpsCallable } = await import('firebase/functions');
-  const fns = getFunctions(app, 'us-central1');
-  return { fns, httpsCallable };
-}
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [emailVerifiedState, setEmailVerifiedState] = useState(false);
   const [hasAdminClaimOrDoc, setHasAdminClaimOrDoc] = useState(false);
-  const [emailVerifiedByCode, setEmailVerifiedByCode] = useState(false);
-  const [verificationCheckReady, setVerificationCheckReady] = useState(false);
   const [pendingShopName, setPendingShopName] = useState<string | null>(null);
   const [initialVerificationState, setInitialVerificationState] =
     useState<InitialVerificationState | null>(null);
@@ -122,23 +149,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthReady(true);
 
       if (!firebaseUser) {
+        setEmailVerifiedState(false);
         setHasAdminClaimOrDoc(false);
-        setEmailVerifiedByCode(false);
-        setVerificationCheckReady(true);
         setPendingShopName(null);
         setInitialVerificationState(null);
         return;
       }
 
       setPendingShopName(readPendingShop(firebaseUser.uid));
-
-      const isGoogle = firebaseUser.providerData.some((p) => p.providerId === 'google.com');
-      if (firebaseUser.emailVerified || isGoogle) {
-        setEmailVerifiedByCode(false);
-        setVerificationCheckReady(true);
-      } else {
-        setVerificationCheckReady(false);
-      }
+      setEmailVerifiedState(Boolean(firebaseUser.emailVerified));
 
       void (async () => {
         if (firebaseUser.emailVerified) {
@@ -156,20 +175,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           setHasAdminClaimOrDoc(false);
         }
-
-        if (!firebaseUser.emailVerified && !isGoogle) {
-          try {
-            const userDocSnap = await getDoc(doc(db, 'users', firebaseUser.uid));
-            setEmailVerifiedByCode(
-              userDocSnap.exists() && userDocSnap.data()?.emailVerifiedByCode === true
-            );
-          } catch {
-            // Offline or doc not created yet
-            setEmailVerifiedByCode(false);
-          } finally {
-            setVerificationCheckReady(true);
-          }
-        }
       })();
     });
     return unsub;
@@ -185,118 +190,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [user]
   );
 
-  const isEmailVerified = useMemo(
-    () => Boolean(user?.emailVerified || emailVerifiedByCode),
-    [user?.emailVerified, emailVerifiedByCode]
-  );
+  const isEmailVerified = emailVerifiedState;
 
-  const sendCodeVerification = useCallback(async (): Promise<SendCodeOutcome> => {
+  const resendVerificationEmail = useCallback(async (): Promise<void> => {
+    const current = auth.currentUser;
+    if (!current) return;
     try {
-      const { fns, httpsCallable } = await getFunctionsClient();
-      const sendVerificationCodeFn = httpsCallable<
-        undefined,
-        { sent: boolean; cooldownSeconds?: number }
-      >(fns, 'sendVerificationCode');
-      const res = await sendVerificationCodeFn();
-      const cooldownSeconds =
-        typeof res.data?.cooldownSeconds === 'number' ? res.data.cooldownSeconds : 60;
-      return { ok: true, cooldownSeconds };
+      await sendVerificationLinkWithFallback(current);
     } catch (err) {
-      const e = err as CallableErrorLike;
-      const reason = e?.details?.reason || e?.message || '';
-      if (reason === 'already-verified') {
-        return { ok: false, reason: 'already-verified' };
-      }
-      if (reason === 'cooldown') {
-        const retry =
-          typeof e?.details?.retryAfterSeconds === 'number' ? e.details.retryAfterSeconds : 60;
-        return { ok: false, reason: 'cooldown', retryAfterSeconds: retry };
-      }
-      if (reason === 'hourly-limit') {
-        const retry =
-          typeof e?.details?.retryAfterSeconds === 'number' ? e.details.retryAfterSeconds : 300;
-        return { ok: false, reason: 'hourly-limit', retryAfterSeconds: retry };
-      }
-      return { ok: false, reason: 'fallback' };
+      logAuthError('resendVerificationEmail', err);
+      throw err;
     }
   }, []);
 
-  const verifyCode = useCallback(async (code: string): Promise<VerifyCodeOutcome> => {
-    const clean = code.trim();
-    if (!/^\d{6}$/.test(clean)) {
-      return { ok: false, reason: 'invalid-format' };
-    }
-    try {
-      const { fns, httpsCallable } = await getFunctionsClient();
-      const verifyEmailCodeFn = httpsCallable<{ code: string }, { verified: boolean }>(
-        fns,
-        'verifyEmailCode'
-      );
-      const res = await verifyEmailCodeFn({ code: clean });
-      if (res.data?.verified) {
-        setEmailVerifiedByCode(true);
-        if (auth.currentUser) {
-          try {
-            await auth.currentUser.getIdToken(true);
-          } catch {
-            // Token refresh is optional when emailVerifiedByCode is set in Firestore
+  const refreshVerificationStatus = useCallback(
+    async (options?: { forceTokenRefresh?: boolean }): Promise<boolean> => {
+      const current = auth.currentUser;
+      if (!current) return false;
+      const forceRefresh = options?.forceTokenRefresh ?? true;
+
+      try {
+        await current.reload();
+      } catch (err) {
+        logAuthError('reloadUser', err);
+        throw err;
+      }
+
+      const refreshedUser = auth.currentUser;
+      const verified = Boolean(refreshedUser?.emailVerified);
+
+      // Refresh token claims when requested (manual click) or as soon as verification flips true
+      if (refreshedUser && (forceRefresh || verified)) {
+        try {
+          await refreshedUser.getIdToken(true);
+        } catch (err) {
+          logAuthError('getIdToken(true)', err);
+          if (verified) {
+            throw err;
           }
         }
-        return { ok: true };
       }
-      return { ok: false, reason: 'unknown' };
-    } catch (err) {
-      const e = err as CallableErrorLike;
-      const reason = e?.details?.reason || e?.message || '';
-      if (reason === 'wrong-code') {
-        const remaining =
-          typeof e?.details?.remainingAttempts === 'number' ? e.details.remainingAttempts : 0;
-        return { ok: false, reason: 'wrong-code', remainingAttempts: remaining };
-      }
-      if (reason === 'expired' || reason === 'no-code') {
-        return { ok: false, reason: 'expired' };
-      }
-      if (reason === 'too-many-attempts') {
-        return { ok: false, reason: 'too-many-attempts' };
-      }
-      if (reason === 'invalid-format') {
-        return { ok: false, reason: 'invalid-format' };
-      }
-      return { ok: false, reason: 'unknown' };
-    }
-  }, []);
 
-  const sendLinkVerificationFallback = useCallback(async (): Promise<void> => {
-    if (!auth.currentUser) return;
-    await sendEmailVerification(auth.currentUser);
-  }, []);
-
-  const refreshVerificationStatus = useCallback(async (): Promise<boolean> => {
-    const current = auth.currentUser;
-    if (!current) return false;
-    await current.reload();
-    try {
-      await current.getIdToken(true);
-    } catch {
-      // Ignore offline refresh error
-    }
-    setUser(auth.currentUser);
-    if (auth.currentUser?.emailVerified) {
-      return true;
-    }
-    try {
-      const snap = await getDoc(doc(db, 'users', current.uid));
-      const verifiedByCode = snap.exists() && snap.data()?.emailVerifiedByCode === true;
-      setEmailVerifiedByCode(verifiedByCode);
-      return verifiedByCode;
-    } catch {
-      return false;
-    }
-  }, []);
+      setUser(auth.currentUser);
+      setEmailVerifiedState(verified);
+      return verified;
+    },
+    []
+  );
 
   const completePendingShopSetup = useCallback(async (): Promise<void> => {
     const current = auth.currentUser;
-    if (!current) return;
+    if (!current || !current.emailVerified) return;
     const savedName = readPendingShop(current.uid);
     if (!savedName) return;
     await createShopForOwner(current.uid, savedName, current.email ?? '');
@@ -314,88 +258,101 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authReady,
       isAdmin,
       isGoogleUser,
-      emailVerifiedByCode,
       isEmailVerified,
-      verificationCheckReady,
+      verificationCheckReady: authReady,
       pendingShopName,
       initialVerificationState,
       clearInitialVerificationState,
       login: async (email, password) => {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        try {
+          const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+          setEmailVerifiedState(Boolean(cred.user.emailVerified));
+          if (!cred.user.emailVerified) {
+            setInitialVerificationState({
+              cooldownSeconds: 0,
+              linkSent: true,
+              errorCode: null,
+            });
+          }
+        } catch (err) {
+          logAuthError('login', err);
+          throw err;
+        }
       },
       loginWithGoogle: async (shopName?: string) => {
-        const provider = new GoogleAuthProvider();
-        const cred = await signInWithPopup(auth, provider);
-        const trimmedName = shopName?.trim();
-        if (trimmedName) {
-          const directSnap = await getDoc(doc(db, 'shops', cred.user.uid)).catch(() => null);
-          let hasExistingShop = Boolean(directSnap && directSnap.exists());
-          if (!hasExistingShop) {
-            const existingSnap = await getDocs(
-              query(
-                collection(db, 'shops'),
-                where('ownerId', '==', cred.user.uid),
-                limit(1)
-              )
-            ).catch(() => null);
-            hasExistingShop = Boolean(existingSnap && !existingSnap.empty);
+        try {
+          const provider = new GoogleAuthProvider();
+          const cred = await signInWithPopup(auth, provider);
+          setEmailVerifiedState(Boolean(cred.user.emailVerified));
+          const trimmedName = shopName?.trim();
+          if (trimmedName) {
+            const directSnap = await getDoc(doc(db, 'shops', cred.user.uid)).catch(() => null);
+            let hasExistingShop = Boolean(directSnap && directSnap.exists());
+            if (!hasExistingShop) {
+              const existingSnap = await getDocs(
+                query(
+                  collection(db, 'shops'),
+                  where('ownerId', '==', cred.user.uid),
+                  limit(1)
+                )
+              ).catch(() => null);
+              hasExistingShop = Boolean(existingSnap && !existingSnap.empty);
+            }
+            if (!hasExistingShop) {
+              await createShopForOwner(cred.user.uid, trimmedName, cred.user.email ?? '');
+            }
           }
-          if (!hasExistingShop) {
-            await createShopForOwner(cred.user.uid, trimmedName, cred.user.email ?? '');
-          }
+        } catch (err) {
+          logAuthError('loginWithGoogle', err);
+          throw err;
         }
       },
       signup: async (email, password, shopName, skipShopCreation = false) => {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        let cred;
+        try {
+          cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        } catch (err) {
+          logAuthError('signup', err);
+          throw err;
+        }
+
+        setEmailVerifiedState(Boolean(cred.user.emailVerified));
         if (!skipShopCreation && shopName.trim()) {
           writePendingShop(cred.user.uid, shopName.trim());
           setPendingShopName(shopName.trim());
         }
 
-        // Prefer 6-digit Cloud Function code; automatically fall back to verification link if unavailable
-        const sendOutcome = await sendCodeVerification();
-        if (sendOutcome.ok) {
-          setInitialVerificationState({
-            mode: 'code',
-            cooldownSeconds: sendOutcome.cooldownSeconds,
-            autoFallbackNotice: false,
-            linkSent: false,
-          });
-        } else if (sendOutcome.reason === 'cooldown' || sendOutcome.reason === 'hourly-limit') {
-          setInitialVerificationState({
-            mode: 'code',
-            cooldownSeconds: sendOutcome.retryAfterSeconds,
-            autoFallbackNotice: false,
-            linkSent: false,
-          });
-        } else if (sendOutcome.reason === 'already-verified') {
+        if (cred.user.emailVerified) {
           if (!skipShopCreation && shopName.trim()) {
             await createShopForOwner(cred.user.uid, shopName.trim(), cred.user.email ?? email);
             clearPendingShop(cred.user.uid);
             setPendingShopName(null);
           }
           setInitialVerificationState(null);
-        } else {
-          let linkSent = false;
-          try {
-            await sendEmailVerification(cred.user);
-            linkSent = true;
-          } catch {
-            linkSent = false;
-          }
+          return;
+        }
+
+        try {
+          await sendVerificationLinkWithFallback(cred.user);
           setInitialVerificationState({
-            mode: 'link-fallback',
-            cooldownSeconds: 60,
-            autoFallbackNotice: true,
-            linkSent,
+            cooldownSeconds: RESEND_COOLDOWN_SECONDS,
+            linkSent: true,
+            errorCode: null,
+          });
+        } catch (err) {
+          const code = logAuthError('signup sendEmailVerification', err);
+          setInitialVerificationState({
+            cooldownSeconds: 0,
+            linkSent: false,
+            errorCode: code,
           });
         }
       },
       logout: async (clearLocalData = false) => {
         invalidateReportsCache();
         clearAppLocalStorage();
+        setEmailVerifiedState(false);
         setHasAdminClaimOrDoc(false);
-        setEmailVerifiedByCode(false);
         setPendingShopName(null);
         setInitialVerificationState(null);
         await signOut(auth);
@@ -406,9 +363,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       },
-      sendCodeVerification,
-      verifyCode,
-      sendLinkVerificationFallback,
+      resendVerificationEmail,
       refreshVerificationStatus,
       completePendingShopSetup,
     }),
@@ -417,15 +372,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authReady,
       isAdmin,
       isGoogleUser,
-      emailVerifiedByCode,
       isEmailVerified,
-      verificationCheckReady,
       pendingShopName,
       initialVerificationState,
       clearInitialVerificationState,
-      sendCodeVerification,
-      verifyCode,
-      sendLinkVerificationFallback,
+      resendVerificationEmail,
       refreshVerificationStatus,
       completePendingShopSetup,
     ]

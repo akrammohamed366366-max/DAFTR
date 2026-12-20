@@ -28,17 +28,11 @@ const LoadingFallback: React.FC = () => {
 };
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, authReady, isEmailVerified, verificationCheckReady, isAdmin } = useAuth();
+  const { user, authReady, isEmailVerified } = useAuth();
   if (!authReady) {
     return <LoadingFallback />;
   }
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-  if (!isEmailVerified && !isAdmin) {
-    if (!verificationCheckReady) {
-      return <LoadingFallback />;
-    }
+  if (!user || !isEmailVerified) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;

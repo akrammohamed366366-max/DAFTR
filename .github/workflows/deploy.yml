@@ -22,9 +22,8 @@ permissions:
 #   8. VITE_FIREBASE_DATABASE_ID     — Firestore database ID (use "(default)" for standard DB).
 #
 # OPTIONAL GITHUB REPOSITORY SECRETS (leave unset if not used):
-#   9. VITE_FIREBASE_APP_CHECK_SITE_KEY — reCAPTCHA v3 public site key for App Check.
-#  10. VITE_ADMIN_EMAILS             — Comma-separated admin emails for /admin UI gate.
-#  11. VITE_SUPPORT_WHATSAPP_NUMBER  — WhatsApp support number (digits only, no "+").
+#   9. VITE_ADMIN_EMAILS             — Comma-separated admin emails for /admin UI gate.
+#  10. VITE_SUPPORT_WHATSAPP_NUMBER  — WhatsApp support number (digits only, no "+").
 # ==============================================================================
 
 jobs:
@@ -42,7 +41,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Build production bundle
         env:
@@ -53,7 +52,6 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_DATABASE_ID: ${{ secrets.VITE_FIREBASE_DATABASE_ID }}
-          VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
           VITE_ADMIN_EMAILS: ${{ secrets.VITE_ADMIN_EMAILS }}
           VITE_SUPPORT_WHATSAPP_NUMBER: ${{ secrets.VITE_SUPPORT_WHATSAPP_NUMBER }}
         run: npm run build

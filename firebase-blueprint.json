@@ -155,30 +155,6 @@
         "email": { "type": "string", "maxLength": 160 }
       }
     },
-    "UserVerification": {
-      "title": "UserVerification",
-      "description": "Server-managed user email verification record writable only by Admin SDK.",
-      "type": "object",
-      "properties": {
-        "emailVerifiedByCode": { "type": "boolean" },
-        "verifiedEmail": { "type": "string", "maxLength": 160 },
-        "verifiedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "EmailCode": {
-      "title": "EmailCode",
-      "description": "Server-only salted SHA-256 hash of a temporary 6-digit verification code. Deny-all for clients.",
-      "type": "object",
-      "properties": {
-        "codeHash": { "type": "string", "maxLength": 64 },
-        "salt": { "type": "string", "maxLength": 64 },
-        "expiresAt": { "type": "string", "format": "date-time" },
-        "attempts": { "type": "number" },
-        "lastSentAt": { "type": "string", "format": "date-time" },
-        "sentTimestamps": { "type": "array" }
-      },
-      "required": ["codeHash", "salt", "expiresAt", "attempts", "lastSentAt"]
-    },
     "ShopCounters": {
       "title": "ShopCounters",
       "description": "Atomic shop usage counters used to enforce free-plan product limits in Firestore rules.",
@@ -222,14 +198,6 @@
     "/config/{configId}": {
       "schema": { "$ref": "#/entities/ConfigDoc" },
       "description": "Server-only configuration documents; deny-all for clients."
-    },
-    "/emailCodes/{uid}": {
-      "schema": { "$ref": "#/entities/EmailCode" },
-      "description": "Temporary hashed 6-digit verification codes; deny-all for clients."
-    },
-    "/users/{uid}": {
-      "schema": { "$ref": "#/entities/UserVerification" },
-      "description": "Owner-readable user verification status; Admin SDK write-only."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminDoc" },

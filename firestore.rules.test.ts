@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
-const PROJECT_ID = 'daftar-tajer-rules-test';
+const PROJECT_ID = 'daftr-123-rules-test';
 const OWNER_UID = 'owner_uid_1';
 const STAFF_UID = 'staff_uid_1';
 const ATTACKER_UID = 'attacker_uid_2';
@@ -59,6 +59,9 @@ async function seedBaselineData() {
       expiresAt: now,
       attempts: 0,
       lastSentAt: now,
+    });
+    await setDoc(doc(db, 'users', UNVERIFIED_UID), {
+      emailVerifiedByCode: true,
     });
 
     await setDoc(doc(db, 'shops', SHOP_ID), {
@@ -160,11 +163,12 @@ describe('Firestore security rules', () => {
     );
   });
 
-  // 2. Unverified email access
-  it('blocks unverified email users from reading or writing shops and invites', async () => {
+  // 2. Unverified email access (even if a legacy users/{uid}.emailVerifiedByCode flag exists)
+  it('blocks unverified email users from reading or writing shops and invites even with legacy flag', async () => {
     const db = unverifiedCtx(UNVERIFIED_UID, 'invited@example.com').firestore();
     await assertFails(getDoc(doc(db, 'shops', SHOP_ID)));
     await assertFails(getDoc(doc(db, 'shops', SHOP_ID, 'products', 'prod_1')));
+    await assertFails(getDoc(doc(db, 'users', UNVERIFIED_UID)));
     await assertFails(
       setDoc(doc(db, 'shops', UNVERIFIED_UID), {
         name: 'Unverified Shop',
@@ -311,13 +315,14 @@ describe('Firestore security rules', () => {
     );
   });
 
-  // 7. Server-only collections deny-all
-  it('denies client reads/writes to /emailCodes and /config even for admins', async () => {
+  // 7. Server-only and legacy collections deny-all
+  it('denies client reads/writes to /config, /users, and legacy /emailCodes even for admins', async () => {
     const adminDb = verifiedCtx(ADMIN_UID, 'admin@example.com', { admin: true }).firestore();
     await assertFails(getDoc(doc(adminDb, 'config', 'app')));
     await assertFails(setDoc(doc(adminDb, 'config', 'app'), { hacked: true }));
     await assertFails(getDoc(doc(adminDb, 'emailCodes', OWNER_UID)));
     await assertFails(deleteDoc(doc(adminDb, 'emailCodes', OWNER_UID)));
+    await assertFails(getDoc(doc(adminDb, 'users', UNVERIFIED_UID)));
   });
 
   // 8. Free-plan product limit enforced via counters/stats

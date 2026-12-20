@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">دفتر التاجر</string>
-    <string name="title_activity_main">دفتر التاجر</string>
-    <string name="package_name">com.daftar.tajer</string>
-    <string name="custom_url_scheme">com.daftar.tajer</string>
+    <string name="app_name">دفتر DAFTR</string>
+    <string name="title_activity_main">دفتر DAFTR</string>
+    <string name="package_name">com.daftr.app</string>
+    <string name="custom_url_scheme">com.daftr.app</string>
 </resources>

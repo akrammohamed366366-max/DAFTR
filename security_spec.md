@@ -1,4 +1,4 @@
-# Security Specification — دفتر التاجر (Merchant Ledger)
+# Security Specification — دفتر DAFTR
 
 ## 1. Data Invariants
 1. Every shop document must have `ownerId == request.auth.uid` on creation, `members[ownerId] == "owner"`, and `createdAt == request.time`.

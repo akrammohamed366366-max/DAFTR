@@ -1,6 +1,6 @@
 {
-  "name": "دفتر التاجر — Merchant Ledger",
-  "description": "تطبيق دفتر التاجر لإدارة المبيعات السريعة والمخزون والديون والتقارير اليومية مع دعم العمل دون اتصال.",
+  "name": "دفتر DAFTR",
+  "description": "تطبيق دفتر DAFTR لإدارة المبيعات السريعة والمخزون والديون والتقارير اليومية مع دعم العمل دون اتصال.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import ar from './ar.json';
+import { STORAGE_KEYS } from '../config/brand';
 import { Language } from '../types';
 
-const LANG_KEY = 'daftari_lang';
+const LANG_KEY = STORAGE_KEYS.lang;
 
 type Dictionary = typeof ar;
 

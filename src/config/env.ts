@@ -1,3 +1,5 @@
+import { BRAND } from './brand';
+
 /**
  * Single source of truth for all client-side environment variables.
  *
@@ -33,54 +35,79 @@ const rawEnv: Record<string, string | undefined> = {
   VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
   VITE_FIREBASE_DATABASE_ID: import.meta.env.VITE_FIREBASE_DATABASE_ID,
-  VITE_FIREBASE_APP_CHECK_SITE_KEY: import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY,
   VITE_ADMIN_EMAILS: import.meta.env.VITE_ADMIN_EMAILS,
   VITE_SUPPORT_WHATSAPP_NUMBER: import.meta.env.VITE_SUPPORT_WHATSAPP_NUMBER,
 };
 
-function readRequiredEnv(values: Record<string, string | undefined>): Record<RequiredEnvKey, string> {
+function cleanEnvValue(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function validateEnv(values: Record<string, string | undefined>): {
+  resolved: Record<RequiredEnvKey, string>;
+  error: string | null;
+} {
   const missing: RequiredEnvKey[] = [];
   const resolved = {} as Record<RequiredEnvKey, string>;
 
   for (const key of REQUIRED_KEYS) {
-    const value = values[key]?.trim();
+    const value = cleanEnvValue(values[key]);
     if (!value) {
       missing.push(key);
-    } else {
-      resolved[key] = value;
     }
+    resolved[key] = value;
   }
 
   if (missing.length > 0) {
-    throw new Error(
-      `Missing required environment variable(s): ${missing.join(', ')}. ` +
-        'Copy .env.example to .env and fill in the required values (for standard Firestore, set VITE_FIREBASE_DATABASE_ID="(default)").'
-    );
+    return {
+      resolved,
+      error:
+        `Missing required environment variable(s): ${missing.join(', ')}. ` +
+        `Copy .env.example to .env and configure project "${BRAND.expectedFirebaseProjectId}" ` +
+        '(use "(default)" for VITE_FIREBASE_DATABASE_ID).',
+    };
   }
 
-  return resolved;
+  if (resolved.VITE_FIREBASE_PROJECT_ID !== BRAND.expectedFirebaseProjectId) {
+    return {
+      resolved,
+      error:
+        `Invalid VITE_FIREBASE_PROJECT_ID "${resolved.VITE_FIREBASE_PROJECT_ID}". ` +
+        `${BRAND.displayName} must connect only to Firebase project "${BRAND.expectedFirebaseProjectId}".`,
+    };
+  }
+
+  return { resolved, error: null };
 }
 
-const required = readRequiredEnv(rawEnv);
+const validation = validateEnv(rawEnv);
 
-const appCheckSiteKey = rawEnv.VITE_FIREBASE_APP_CHECK_SITE_KEY?.trim() || '';
-const adminEmails = (rawEnv.VITE_ADMIN_EMAILS || '')
+const adminEmails = cleanEnvValue(rawEnv.VITE_ADMIN_EMAILS)
   .split(',')
   .map((email) => email.trim().toLowerCase())
   .filter(Boolean);
-const supportWhatsappNumber = (rawEnv.VITE_SUPPORT_WHATSAPP_NUMBER || '').trim();
+const supportWhatsappNumber = cleanEnvValue(rawEnv.VITE_SUPPORT_WHATSAPP_NUMBER);
+
+export const envError: string | null = validation.error;
 
 export const env = {
   firebase: {
-    apiKey: required.VITE_FIREBASE_API_KEY,
-    authDomain: required.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: required.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: required.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: required.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: required.VITE_FIREBASE_APP_ID,
+    apiKey: validation.resolved.VITE_FIREBASE_API_KEY,
+    authDomain: validation.resolved.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: validation.resolved.VITE_FIREBASE_PROJECT_ID,
+    storageBucket: validation.resolved.VITE_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: validation.resolved.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    appId: validation.resolved.VITE_FIREBASE_APP_ID,
   },
-  firebaseDatabaseId: required.VITE_FIREBASE_DATABASE_ID,
-  appCheckSiteKey,
+  firebaseDatabaseId: validation.resolved.VITE_FIREBASE_DATABASE_ID,
   adminEmails,
   supportWhatsappNumber,
 } as const;

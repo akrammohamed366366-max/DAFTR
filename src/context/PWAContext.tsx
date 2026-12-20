@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { STORAGE_KEYS } from '../config/brand';
 
-const RECEIPT_PREF_KEY = 'ledger_receipt_enabled';
+const RECEIPT_PREF_KEY = STORAGE_KEYS.receiptEnabled;
 
 interface PWAContextValue {
   offlineReady: boolean;

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { BRAND } from '../config/brand';
 import { getCairoDayKey } from './dateCairo';
 import { roundMoney } from './money';
 import { Expense, LedgerTransaction, Party, Product, Shop } from '../types';
@@ -176,7 +177,7 @@ export async function exportBackupFiles(params: {
     uris.push(written.uri);
   }
 
-  const shareTitle = params.title ?? (params.shop?.name ? `${params.shop.name} Backup` : 'Merchant Ledger Backup');
+  const shareTitle = params.title ?? (params.shop?.name ? `${params.shop.name} Backup` : `${BRAND.displayName} Backup`);
 
   try {
     await Share.share({

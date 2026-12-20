@@ -16,6 +16,7 @@ import {
 } from '../config/plans';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { isSameCairoMonth } from '../lib/dateCairo';
+import { STORAGE_KEYS } from '../config/brand';
 import { useAuth } from './AuthContext';
 import {
   Branch,
@@ -489,7 +490,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
     try {
-      const saved = localStorage.getItem(`ledger_active_branch_${shopId}`) ?? '';
+      const saved = localStorage.getItem(`${STORAGE_KEYS.activeBranchPrefix}${shopId}`) ?? '';
       setSelectedBranchState(saved);
     } catch {
       setSelectedBranchState('');
@@ -510,7 +511,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSelectedBranchState(branchId);
       if (shopId) {
         try {
-          localStorage.setItem(`ledger_active_branch_${shopId}`, branchId);
+          localStorage.setItem(`${STORAGE_KEYS.activeBranchPrefix}${shopId}`, branchId);
         } catch {
           // Ignore storage error
         }

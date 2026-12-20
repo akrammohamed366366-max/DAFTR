@@ -1,5 +1,5 @@
 {
-  "name": "daftar-tajer-functions",
+  "name": "daftr-functions",
   "private": true,
   "description": "Firebase Cloud Functions v2 for 6-digit email verification",
   "scripts": {

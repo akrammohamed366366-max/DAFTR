@@ -1,4 +1,4 @@
-package com.daftar.tajer;
+package com.daftr.app;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -31,11 +31,7 @@ service cloud.firestore {
     }
 
     function isEmailVerified() {
-      return hasVerifiedEmailClaim() || (
-        isSignedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.emailVerifiedByCode == true
-      );
+      return hasVerifiedEmailClaim();
     }
 
     function hasMatchingEmail(targetEmail) {
@@ -279,17 +275,6 @@ service cloud.firestore {
     // Server-only config documents (deny-all for clients)
     match /config/{configId} {
       allow read, write: if false;
-    }
-
-    // Server-only hashed 6-digit email verification codes (deny-all for clients)
-    match /emailCodes/{uid} {
-      allow read, write: if false;
-    }
-
-    // Server-managed email verification flag (readable by owner only, writable by Admin SDK only)
-    match /users/{uid} {
-      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
-      allow list, create, update, delete: if false;
     }
 
     // Admin marker docs (readable by self only, writable by Admin SDK/Console only)

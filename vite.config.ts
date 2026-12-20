@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+import {BRAND} from './src/config/brand';
 
 export default defineConfig(({ command }) => {
   return {
@@ -32,13 +33,13 @@ export default defineConfig(({ command }) => {
         },
       },
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'offline.html'],
         manifest: {
-          id: './',
-          name: 'دفتر التاجر — Merchant Ledger',
-          short_name: 'دفتر التاجر',
-          description: 'دفتر التاجر لإدارة المبيعات والمخزون والديون اليومية — يعمل بدون إنترنت.',
+          id: `./${BRAND.slug}`,
+          name: BRAND.displayName,
+          short_name: BRAND.displayName,
+          description: BRAND.descriptionAr,
           lang: 'ar',
           dir: 'rtl',
           theme_color: '#14532D',
@@ -68,6 +69,10 @@ export default defineConfig(({ command }) => {
           ],
         },
         workbox: {
+          cacheId: BRAND.cacheId,
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/^\/__/, /^\/api\//],
@@ -151,12 +156,6 @@ export default defineConfig(({ command }) => {
               id.includes('node_modules/firebase/functions')
             ) {
               return 'firebase-functions';
-            }
-            if (
-              id.includes('node_modules/@firebase/app-check') ||
-              id.includes('node_modules/firebase/app-check')
-            ) {
-              return 'firebase-app-check';
             }
             if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
               return 'firebase-core';

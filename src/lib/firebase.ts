@@ -14,25 +14,14 @@ import {
   persistentMultipleTabManager,
   terminate,
 } from 'firebase/firestore';
-import { env } from '../config/env';
+import { BRAND } from '../config/brand';
+import { env, envError } from '../config/env';
+
+if (envError) {
+  throw new Error(envError);
+}
 
 export const app = initializeApp(env.firebase);
-
-// Optional Firebase App Check (reCAPTCHA v3). Lazy-loaded only when VITE_FIREBASE_APP_CHECK_SITE_KEY is set.
-const appCheckSiteKey = env.appCheckSiteKey;
-if (typeof window !== 'undefined' && appCheckSiteKey) {
-  const siteKey = appCheckSiteKey;
-  void import('firebase/app-check')
-    .then(({ initializeAppCheck, ReCaptchaV3Provider }) => {
-      initializeAppCheck(app, {
-        provider: new ReCaptchaV3Provider(siteKey),
-        isTokenAutoRefreshEnabled: true,
-      });
-    })
-    .catch(() => {
-      // Ignore App Check init errors in unsupported/offline webviews
-    });
-}
 
 export const auth = getAuth(app);
 void setPersistence(auth, indexedDBLocalPersistence).catch(() =>
@@ -61,12 +50,7 @@ export function clearAppLocalStorage(): void {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (
-        k &&
-        (k.startsWith('ledger_active_branch_') ||
-          k.startsWith('daftar_pending_shop_') ||
-          k.startsWith('daftar_'))
-      ) {
+      if (k && k.startsWith(BRAND.storagePrefix) && k !== BRAND.migrationFlagKey) {
         keysToRemove.push(k);
       }
     }

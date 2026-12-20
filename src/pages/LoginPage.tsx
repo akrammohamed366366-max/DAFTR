@@ -2,22 +2,11 @@ import React, { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { EmailVerificationScreen } from '../components/EmailVerificationScreen';
 import { useAuth } from '../context/AuthContext';
-import { useShop } from '../context/ShopContext';
 import { useT } from '../i18n';
 import { normalizeDigits } from '../lib/numbers';
 
 const LoginPage: React.FC = () => {
-  const {
-    user,
-    authReady,
-    isEmailVerified,
-    verificationCheckReady,
-    pendingShopName,
-    login,
-    loginWithGoogle,
-    signup,
-  } = useAuth();
-  const { shop, shopLoading } = useShop();
+  const { user, authReady, isEmailVerified, login, loginWithGoogle, signup } = useAuth();
   const { t, lang, setLang } = useT();
   const navigate = useNavigate();
 
@@ -31,17 +20,21 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const submittingRef = useRef(false);
 
-  const showVerificationScreen =
-    authReady &&
-    Boolean(user) &&
-    !isEmailVerified &&
-    verificationCheckReady &&
-    !shopLoading &&
-    (!shop || Boolean(pendingShopName));
+  const showVerificationScreen = authReady && Boolean(user) && !isEmailVerified;
 
-  if (authReady && user && (isEmailVerified || Boolean(shop))) {
+  if (authReady && user && isEmailVerified) {
     return <Navigate to="/" replace />;
   }
+
+  const getFriendlyAuthError = (err: unknown): string => {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : '';
+    if (code === 'auth/too-many-requests') return t.auth.errorTooManyRequests;
+    if (code === 'auth/network-request-failed') return t.auth.errorNetwork;
+    return t.auth.errorGeneric;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,8 +53,8 @@ const LoginPage: React.FC = () => {
       } else {
         await login(cleanEmail, password);
       }
-    } catch {
-      setError(t.auth.errorGeneric);
+    } catch (err) {
+      setError(getFriendlyAuthError(err));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -76,8 +69,8 @@ const LoginPage: React.FC = () => {
     try {
       const nameToCreate = isSignup && !joiningViaInvite ? shopName.trim() : undefined;
       await loginWithGoogle(nameToCreate);
-    } catch {
-      setError(t.auth.errorGeneric);
+    } catch (err) {
+      setError(getFriendlyAuthError(err));
     } finally {
       submittingRef.current = false;
       setGoogleLoading(false);

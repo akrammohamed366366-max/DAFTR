@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { STORAGE_KEYS } from '../config/brand';
 
 function getTodayKey(): string {
   const d = new Date();
@@ -20,7 +21,7 @@ export function useLowStockNotification(params: {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
 
-    const storageKey = `ledger_low_stock_notified_${shopId}`;
+    const storageKey = `${STORAGE_KEYS.lowStockNotifiedPrefix}${shopId}`;
     const todayKey = getTodayKey();
     try {
       if (localStorage.getItem(storageKey) === todayKey) return;

@@ -15,7 +15,7 @@ const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 const resendApiKey = defineSecret('RESEND_API_KEY');
 // Sender email — replace with your verified Resend domain when moving to production
 const resendFromEmail = defineString('RESEND_FROM_EMAIL', {
-  default: 'دفتر التاجر <onboarding@resend.dev>',
+  default: 'دفتر DAFTR <onboarding@resend.dev>',
 });
 
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -55,7 +55,7 @@ function hashesMatchConstantTime(computedHex: string, storedHex: string): boolea
 
 function buildPlainEmailText(code: string): string {
   return [
-    'دفتر التاجر - رمز تأكيد البريد الإلكتروني',
+    'دفتر DAFTR - رمز تأكيد البريد الإلكتروني',
     '',
     `رمز التحقق الخاص بك هو: ${code}`,
     'هذا الرمز صالح لمدة 10 دقائق فقط.',
@@ -63,7 +63,7 @@ function buildPlainEmailText(code: string): string {
     '',
     '----------------------------------------',
     '',
-    'Merchant Ledger - Email Verification Code',
+    'دفتر DAFTR - Email Verification Code',
     '',
     `Your verification code is: ${code}`,
     'This code expires in 10 minutes.',
