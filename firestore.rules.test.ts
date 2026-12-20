@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
-const PROJECT_ID = 'misaha-edu-rules-test';
+const PROJECT_ID = 'daftar-tajer-rules-test';
 const OWNER_UID = 'owner_uid_1';
 const STAFF_UID = 'staff_uid_1';
 const ATTACKER_UID = 'attacker_uid_2';

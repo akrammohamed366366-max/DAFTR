@@ -46,8 +46,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return hasVerifiedEmailClaim() && (
-        hasMatchingEmail('akrammohamed366366@gmail.com')
-        || ('admin' in request.auth.token && request.auth.token.admin == true)
+        ('admin' in request.auth.token && request.auth.token.admin == true)
         || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -394,11 +393,7 @@ service cloud.firestore {
         ))
       );
 
-      allow list: if (
-          hasVerifiedEmailClaim()
-          && hasMatchingEmail('akrammohamed366366@gmail.com')
-        )
-        || isAdmin()
+      allow list: if isAdmin()
         || (isEmailVerified() && existing().ownerId == request.auth.uid)
         || (isEmailVerified() && (existing().members[request.auth.uid] in ['owner', 'staff']));
 

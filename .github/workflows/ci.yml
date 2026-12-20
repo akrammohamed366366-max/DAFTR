@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    env:
+      VITE_FIREBASE_API_KEY: dummy-api-key-for-ci
+      VITE_FIREBASE_AUTH_DOMAIN: example-ci.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: example-ci-project
+      VITE_FIREBASE_STORAGE_BUCKET: example-ci.firebasestorage.app
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+      VITE_FIREBASE_APP_ID: 1:000000000000:web:0000000000000000000000
+      VITE_FIREBASE_DATABASE_ID: "(default)"
+      VITE_FIREBASE_APP_CHECK_SITE_KEY: ""
+      VITE_ADMIN_EMAILS: ""
+      VITE_SUPPORT_WHATSAPP_NUMBER: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Type check (lint)
+        run: npm run lint
+
+      - name: Lint Firestore security rules
+        run: npm run lint:rules
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build

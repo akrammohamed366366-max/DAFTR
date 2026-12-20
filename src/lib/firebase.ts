@@ -14,27 +14,14 @@ import {
   persistentMultipleTabManager,
   terminate,
 } from 'firebase/firestore';
-import appletConfig from '../../firebase-applet-config.json';
+import { env } from '../config/env';
 
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || appletConfig.apiKey,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || appletConfig.authDomain,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || appletConfig.projectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || appletConfig.storageBucket,
-  messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || appletConfig.messagingSenderId,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || appletConfig.appId,
-};
-
-const databaseId =
-  import.meta.env.VITE_FIREBASE_DATABASE_ID || appletConfig.firestoreDatabaseId;
-
-export const app = initializeApp(firebaseConfig);
+export const app = initializeApp(env.firebase);
 
 // Optional Firebase App Check (reCAPTCHA v3). Lazy-loaded only when VITE_FIREBASE_APP_CHECK_SITE_KEY is set.
-const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY as string | undefined;
-if (typeof window !== 'undefined' && appCheckSiteKey && appCheckSiteKey.trim()) {
-  const siteKey = appCheckSiteKey.trim();
+const appCheckSiteKey = env.appCheckSiteKey;
+if (typeof window !== 'undefined' && appCheckSiteKey) {
+  const siteKey = appCheckSiteKey;
   void import('firebase/app-check')
     .then(({ initializeAppCheck, ReCaptchaV3Provider }) => {
       initializeAppCheck(app, {
@@ -61,7 +48,7 @@ export const db = initializeFirestore(
       tabManager: persistentMultipleTabManager(),
     }),
   },
-  databaseId
+  env.firebaseDatabaseId
 );
 
 /**

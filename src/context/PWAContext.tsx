@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { registerSW } from 'virtual:pwa-register';
 
 const RECEIPT_PREF_KEY = 'ledger_receipt_enabled';
 
@@ -35,6 +34,17 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
+    if (!import.meta.env.PROD) {
+      // Remove any stale dev service worker registered before devOptions was disabled
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {
+          // Ignore in restricted environments
+        });
+      return;
+    }
+
     if (navigator.serviceWorker.controller) {
       setOfflineReady(true);
     }
@@ -49,16 +59,28 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Ignore in restricted environments
       });
 
-    updateSwRef.current = registerSW({
-      immediate: true,
-      onOfflineReady() {
-        setOfflineReady(true);
-      },
-      onNeedRefresh() {
-        setNeedRefresh(true);
-      },
-    });
-  }, []);
+    let active = true;
+    void import('virtual:pwa-register')
+      .then(({ registerSW }) => {
+        if (!active) return;
+        updateSwRef.current = registerSW({
+          immediate: true,
+          onOfflineReady() {
+            setOfflineReady(true);
+          },
+          onNeedRefresh() {
+            setNeedRefresh(true);
+          },
+        });
+      })
+      .catch(() => {
+        // Ignore in restricted environments
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isNative]);
 
   const applyUpdate = useCallback(async () => {
     if (updateSwRef.current) {

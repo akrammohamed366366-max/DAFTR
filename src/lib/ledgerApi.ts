@@ -1167,6 +1167,9 @@ export async function applyReconciliationFixes(params: {
 }
 
 export async function seedDemoShopData(shopId: string, lang: 'ar' | 'en'): Promise<void> {
+  if (!import.meta.env.DEV) {
+    return;
+  }
   const batch = writeBatch(db);
 
   const demoProducts =

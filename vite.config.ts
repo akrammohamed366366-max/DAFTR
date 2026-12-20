@@ -11,6 +11,26 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Prevent vite-plugin-pwa's dev virtual module from calling import.meta.hot.send()
+      // when Vite's HMR WebSocket cannot connect inside the preview iframe.
+      {
+        name: 'noop-pwa-dev-hmr-send',
+        apply: 'serve',
+        enforce: 'pre',
+        resolveId(id) {
+          if (
+            id === '/@vite-plugin-pwa/pwa-entry-point-loaded' ||
+            id.endsWith('pwa-entry-point-loaded')
+          ) {
+            return '\0noop-pwa-dev-entry';
+          }
+        },
+        load(id) {
+          if (id === '\0noop-pwa-dev-entry') {
+            return 'export default function registerDevSW() {}';
+          }
+        },
+      },
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'offline.html'],

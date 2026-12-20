@@ -1,8 +1,53 @@
+# Dependencies
 node_modules/
-build/
+functions/node_modules/
+
+# Build outputs
 dist/
+build/
 coverage/
-.DS_Store
-*.log
-.env*
+functions/lib/
+
+# Generated mobile web bundle (recreated by npm run cap:sync)
+android/app/src/main/assets/public/
+android/.gradle/
+android/build/
+android/app/build/
+
+# Environment variables (keep only .env.example)
+.env
+.env.*
 !.env.example
+functions/.env
+functions/.env.*
+!functions/.env.example
+*.local
+
+# Firebase local cache, logs, and AI Studio generated config
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+firestore-debug.*.log
+ui-debug.log
+ui-debug.*.log
+firebase-applet-config.json
+.aistudio/
+
+# Service accounts & credentials (NEVER commit these)
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+*service-account*.json
+*.pem
+*.p12
+*.key
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/

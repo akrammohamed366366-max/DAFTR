@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { env } from './env';
 
 export type PlanId = 'free' | 'pro' | 'business';
 
@@ -61,15 +62,17 @@ export const PLAN_ORDER: PlanId[] = ['free', 'pro', 'business'];
 
 /**
  * Admin access config for the hidden /admin route.
- * Add Firebase UID(s) here and in firestore.rules, or set custom claim { admin: true }.
+ * Configure via VITE_ADMIN_EMAILS (UI gate only) and enforce server-side in firestore.rules
+ * using custom claim { admin: true } or a document in /admins/{uid}.
  */
 export const ADMIN_UIDS: string[] = [];
-export const ADMIN_EMAILS: string[] = ['akrammohamed366366@gmail.com'];
+export const ADMIN_EMAILS: string[] = env.adminEmails;
 
 /**
  * WhatsApp number (international format without +) used on Upgrade Request screen.
+ * Configure via VITE_SUPPORT_WHATSAPP_NUMBER.
  */
-export const SUPPORT_WHATSAPP_NUMBER = '201000000000';
+export const SUPPORT_WHATSAPP_NUMBER: string = env.supportWhatsappNumber;
 
 export function getMaxUsersForPlan(plan: PlanId): number {
   const maxStaff = PLAN_LIMITS[plan].maxStaff;

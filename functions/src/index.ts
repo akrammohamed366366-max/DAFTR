@@ -5,9 +5,8 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
 
-// Named Firestore database matching firebase-applet-config.json
-const FIRESTORE_DATABASE_ID =
-  process.env.FIRESTORE_DATABASE_ID || 'ai-studio-ff0bf913-8546-4f43-9a9b-ca353d2fa9fb';
+// Firestore database ID (set FIRESTORE_DATABASE_ID in functions/.env if using a named database)
+const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID || '(default)';
 
 const app = getApps().length > 0 ? getApp() : initializeApp();
 const db = getFirestore(app, FIRESTORE_DATABASE_ID);

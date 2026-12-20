@@ -1,0 +1,67 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# ==============================================================================
+# REQUIRED GITHUB REPOSITORY SECRETS (Settings -> Secrets and variables -> Actions)
+# Create every secret listed below before pushing to main:
+#
+#   1. FIREBASE_SERVICE_ACCOUNT      — Full JSON content of a Firebase service
+#                                      account key with "Firebase Hosting Admin" role.
+#   2. VITE_FIREBASE_PROJECT_ID      — Your Firebase Project ID (also used as projectId).
+#   3. VITE_FIREBASE_API_KEY         — Firebase Web App apiKey.
+#   4. VITE_FIREBASE_AUTH_DOMAIN     — Firebase Web App authDomain.
+#   5. VITE_FIREBASE_STORAGE_BUCKET  — Firebase Web App storageBucket.
+#   6. VITE_FIREBASE_MESSAGING_SENDER_ID — Firebase Web App messagingSenderId.
+#   7. VITE_FIREBASE_APP_ID          — Firebase Web App appId.
+#   8. VITE_FIREBASE_DATABASE_ID     — Firestore database ID (use "(default)" for standard DB).
+#
+# OPTIONAL GITHUB REPOSITORY SECRETS (leave unset if not used):
+#   9. VITE_FIREBASE_APP_CHECK_SITE_KEY — reCAPTCHA v3 public site key for App Check.
+#  10. VITE_ADMIN_EMAILS             — Comma-separated admin emails for /admin UI gate.
+#  11. VITE_SUPPORT_WHATSAPP_NUMBER  — WhatsApp support number (digits only, no "+").
+# ==============================================================================
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build production bundle
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_DATABASE_ID: ${{ secrets.VITE_FIREBASE_DATABASE_ID }}
+          VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
+          VITE_ADMIN_EMAILS: ${{ secrets.VITE_ADMIN_EMAILS }}
+          VITE_SUPPORT_WHATSAPP_NUMBER: ${{ secrets.VITE_SUPPORT_WHATSAPP_NUMBER }}
+        run: npm run build
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          channelId: live

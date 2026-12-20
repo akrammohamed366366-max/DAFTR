@@ -22,7 +22,6 @@ import {
   inviteStaffByEmail,
   removeStaffMember,
   revokeStaffInvite,
-  seedDemoShopData,
   submitUpgradeRequest,
   updateShopInfo,
 } from '../lib/ledgerApi';
@@ -337,9 +336,10 @@ const SettingsPage: React.FC = () => {
   };
 
   const handleSeedDemo = async () => {
-    if (!shop) return;
+    if (!import.meta.env.DEV || !shop) return;
     setSeeding(true);
     try {
+      const { seedDemoShopData } = await import('../lib/ledgerApi');
       await seedDemoShopData(shop.id, lang);
       setSeededMessage(true);
       setTimeout(() => setSeededMessage(false), 2000);
